@@ -19,7 +19,7 @@
       margin: 0;
       padding: 16px;
       padding-top: max(16px, env(safe-area-inset-top));
-      padding-bottom: max(24px, env(safe-area-inset-bottom));
+      padding-bottom: max(28px, env(safe-area-inset-bottom));
       background: var(--bg);
       color: var(--text);
     }
@@ -27,21 +27,56 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
-      margin-bottom: 16px;
+      margin-bottom: 12px;
     }
-    h1 { margin: 0; font-size: 1.4rem; }
+    h1 { margin: 0; font-size: 1.35rem; }
     .btn {
       background: var(--accent);
       color: #0b140d;
       border: none;
-      padding: 10px 14px;
+      padding: 9px 13px;
       border-radius: 10px;
       font-weight: 600;
-      font-size: 0.9rem;
+      font-size: 0.88rem;
       cursor: pointer;
     }
     .btn-secondary { background: var(--card); color: var(--text); border: 1px solid var(--border); }
     .btn-danger { background: var(--danger); color: #fff; }
+
+    /* Tabs */
+    .tabs {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .tab-btn {
+      flex: 1;
+      padding: 9px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--muted);
+      font-weight: 600;
+      font-size: 0.9rem;
+      cursor: pointer;
+    }
+    .tab-btn.active {
+      background: var(--accent);
+      color: #0b140d;
+      border-color: var(--accent);
+    }
+
+    .search-bar {
+      width: 100%;
+      padding: 9px 12px;
+      margin-bottom: 14px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #141814;
+      color: var(--text);
+      font-size: 0.92rem;
+    }
+
     .panel {
       background: var(--card);
       border: 1px solid var(--border);
@@ -71,6 +106,8 @@
       display: none;
     }
     .status { font-size: 0.8rem; color: var(--muted); margin-top: 6px; min-height: 1em; }
+
+    /* Log view */
     .bird-grid { display: grid; gap: 12px; }
     .bird-card {
       background: var(--card);
@@ -84,8 +121,85 @@
     .bird-meta { font-size: 0.8rem; color: var(--muted); margin: 4px 0 8px; }
     .bird-summary { font-size: 0.88rem; line-height: 1.45; color: #d8e2d8; margin: 0 0 10px; }
     .bird-actions { display: flex; justify-content: space-between; align-items: center; font-size: 0.8rem; }
+
+    /* Collection Thumbnail Grid */
+    .thumb-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+    .thumb-item {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+    }
+    .thumb-item img, .thumb-placeholder {
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      object-fit: cover;
+      display: block;
+      background: #0d100d;
+    }
+    .thumb-placeholder {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--muted);
+      font-size: 0.72rem;
+    }
+    .thumb-label {
+      padding: 6px;
+      font-size: 0.74rem;
+      font-weight: 600;
+      text-align: center;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Detail Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.82);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 100;
+    }
+    .modal-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      width: 100%;
+      max-width: 440px;
+      max-height: 88vh;
+      overflow-y: auto;
+    }
+    .modal-card img {
+      width: 100%;
+      max-height: 280px;
+      object-fit: cover;
+      display: block;
+      background: #0d100d;
+    }
+    .modal-close {
+      position: sticky;
+      top: 0;
+      display: flex;
+      justify-content: flex-end;
+      padding: 8px 10px;
+      background: rgba(28, 34, 28, 0.92);
+      border-bottom: 1px solid var(--border);
+    }
+
     a { color: var(--accent); text-decoration: none; }
-    .hidden { display: none; }
+    .hidden { display: none !important; }
   </style>
 </head>
 <body>
@@ -96,6 +210,13 @@
       <button class="btn" onclick="toggleForm()">+ Add</button>
     </div>
   </header>
+
+  <nav class="tabs">
+    <button id="tabLog" class="tab-btn active" onclick="switchTab('log')">Log</button>
+    <button id="tabCollection" class="tab-btn" onclick="switchTab('collection')">Collection</button>
+  </nav>
+
+  <input type="text" id="searchInput" class="search-bar" placeholder="Search species or notes..." oninput="render()" />
 
   <section id="addForm" class="panel hidden">
     <div class="row">
@@ -134,18 +255,32 @@
     </div>
   </section>
 
+  <!-- Log Tab -->
   <main id="birdList" class="bird-grid"></main>
+
+  <!-- Collection Tab -->
+  <main id="collectionGrid" class="thumb-grid hidden"></main>
+
+  <!-- Detail Modal for Collection Thumbnails -->
+  <div id="detailModal" class="modal-backdrop hidden" onclick="closeModal(event)">
+    <div class="modal-card" onclick="event.stopPropagation()">
+      <div class="modal-close">
+        <button class="btn btn-secondary" style="padding:5px 10px;font-size:0.8rem;" onclick="closeModal()">Close</button>
+      </div>
+      <div id="modalContent"></div>
+    </div>
+  </div>
 
   <script>
     const DB_NAME = 'BirdLogDB';
     const STORE = 'birds';
     let db = null;
     let currentPhotoDataUrl = '';
+    let activeTab = 'log';
+    let cachedBirds = [];
 
-    // Set today's date by default
     document.getElementById('dateInput').value = new Date().toISOString().split('T')[0];
 
-    // Init IndexedDB
     function openDB() {
       return new Promise((resolve, reject) => {
         const req = indexedDB.open(DB_NAME, 1);
@@ -187,11 +322,19 @@
       });
     }
 
+    function switchTab(tab) {
+      activeTab = tab;
+      document.getElementById('tabLog').classList.toggle('active', tab === 'log');
+      document.getElementById('tabCollection').classList.toggle('active', tab === 'collection');
+      document.getElementById('birdList').classList.toggle('hidden', tab !== 'log');
+      document.getElementById('collectionGrid').classList.toggle('hidden', tab !== 'collection');
+      render();
+    }
+
     function toggleForm() {
       document.getElementById('addForm').classList.toggle('hidden');
     }
 
-    // Compress uploaded photo to keep local DB snappy
     document.getElementById('photoInput').addEventListener('change', (e) => {
       const file = e.target.files[0];
       if (!file) return;
@@ -215,7 +358,6 @@
       reader.readAsDataURL(file);
     });
 
-    // Fetch summary from Wikipedia REST API (with iNaturalist fallback)
     async function fetchBirdInfo() {
       const query = document.getElementById('speciesInput').value.trim();
       const status = document.getElementById('fetchStatus');
@@ -236,7 +378,6 @@
             return;
           }
         }
-        // Fallback to iNaturalist taxa search
         status.textContent = 'Trying iNaturalist...';
         const inatRes = await fetch(`https://api.inaturalist.org/v1/taxa?q=${encodeURIComponent(query)}&per_page=1`);
         if (inatRes.ok) {
@@ -274,7 +415,6 @@
         photo: currentPhotoDataUrl
       };
       await putBird(bird);
-      // Reset form
       document.getElementById('speciesInput').value = '';
       document.getElementById('sciNameInput').value = '';
       document.getElementById('locationInput').value = '';
@@ -292,23 +432,69 @@
     async function removeBird(id) {
       if (!confirm('Delete this bird entry?')) return;
       await deleteBird(id);
+      closeModal();
       render();
     }
 
-    async function exportBackup() {
-      const birds = await getAllBirds();
-      const blob = new Blob([JSON.stringify(birds, null, 2)], { type: 'application/json' });
+    function openDetail(id) {
+      const b = cachedBirds.find(item => item.id === id);
+      if (!b) return;
+      document.getElementById('modalContent').innerHTML = `
+        ${b.photo ? `<img src="${b.photo}" alt="${b.species}" />` : ''}
+        <div class="bird-body">
+          <h2 class="bird-title">${b.species}</h2>
+          <div class="bird-meta">
+            ${b.sciName ? `${b.sciName} • ` : ''}${b.date || ''}${b.location ? ` • ${b.location}` : ''}
+          </div>
+          ${b.summary ? `<p class="bird-summary">${b.summary}</p>` : ''}
+          ${b.notes ? `<p class="bird-meta"><strong>Notes:</strong> ${b.notes}</p>` : ''}
+          <div class="bird-actions">
+            ${b.wikiUrl ? `<a href="${b.wikiUrl}" target="_blank">Wikipedia ↗</a>` : '<span></span>'}
+            <button class="btn btn-danger" style="padding:5px 10px;font-size:0.75rem;" onclick="removeBird(${b.id})">Delete</button>
+          </div>
+        </div>
+      `;
+      document.getElementById('detailModal').classList.remove('hidden');
+    }
+
+    function closeModal() {
+      document.getElementById('detailModal').classList.add('hidden');
+    }
+
+    function exportBackup() {
+      const jsonStr = JSON.stringify(cachedBirds, null, 2);
+      const filename = `birdlog-backup-${new Date().toISOString().split('T')[0]}.json`;
+      const file = new File([jsonStr], filename, { type: 'application/json' });
+
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        navigator.share({ files: [file], title: 'BirdLog Backup' }).catch(() => {});
+        return;
+      }
+      const blob = new Blob([jsonStr], { type: 'application/json' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
-      a.download = `birdlog-backup-${new Date().toISOString().split('T')[0]}.json`;
+      a.download = filename;
+      document.body.appendChild(a);
       a.click();
+      document.body.removeChild(a);
     }
 
     async function render() {
-      const birds = await getAllBirds();
-      document.getElementById('count').textContent = birds.length;
-      const list = document.getElementById('birdList');
-      list.innerHTML = birds.map(b => `
+      cachedBirds = await getAllBirds();
+      document.getElementById('count').textContent = cachedBirds.length;
+
+      const q = document.getElementById('searchInput').value.trim().toLowerCase();
+      const filtered = q
+        ? cachedBirds.filter(b =>
+            (b.species || '').toLowerCase().includes(q) ||
+            (b.sciName || '').toLowerCase().includes(q) ||
+            (b.notes || '').toLowerCase().includes(q) ||
+            (b.location || '').toLowerCase().includes(q)
+          )
+        : cachedBirds;
+
+      // Render Log list
+      document.getElementById('birdList').innerHTML = filtered.map(b => `
         <article class="bird-card">
           ${b.photo ? `<img src="${b.photo}" alt="${b.species}" />` : ''}
           <div class="bird-body">
@@ -325,10 +511,20 @@
           </div>
         </article>
       `).join('');
+
+      // Render Collection 3-column thumbnail grid (sorted A-Z by species)
+      const sortedForGrid = [...filtered].sort((a, b) => (a.species || '').localeCompare(b.species || ''));
+      document.getElementById('collectionGrid').innerHTML = sortedForGrid.map(b => `
+        <div class="thumb-item" onclick="openDetail(${b.id})">
+          ${b.photo
+            ? `<img src="${b.photo}" alt="${b.species}" />`
+            : `<div class="thumb-placeholder">No photo</div>`}
+          <div class="thumb-label">${b.species}</div>
+        </div>
+      `).join('');
     }
 
     openDB().then(render);
   </script>
 </body>
 </html>
-

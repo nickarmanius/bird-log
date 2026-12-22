@@ -18,13 +18,14 @@ jobs:
       - name: Install Capacitor & Add iOS
         run: |
           npm ci || npm install
-          npx cap add ios
+          npx cap add ios --packagemanager SPM
           npx cap sync ios
 
       - name: Build Unsigned .app
         run: |
+          ls -la ios/App
           xcodebuild \
-            -workspace ios/App/App.xcworkspace \
+            -project ios/App/App.xcodeproj \
             -scheme App \
             -configuration Release \
             -sdk iphoneos \
@@ -40,7 +41,8 @@ jobs:
           zip -r BirdLog.ipa Payload
 
       - name: Upload BirdLog.ipa
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@v4
         with:
           name: BirdLog-iOS
           path: BirdLog.ipa
+

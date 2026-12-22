@@ -23,21 +23,24 @@ jobs:
 
       - name: Build Unsigned .app
         run: |
-          ls -la ios/App
           xcodebuild \
             -project ios/App/App.xcodeproj \
             -scheme App \
             -configuration Release \
             -sdk iphoneos \
             -derivedDataPath build \
+            IPHONEOS_DEPLOYMENT_TARGET=16.0 \
+            OTHER_LDFLAGS='$(inherited) -weak_framework SwiftUICore' \
             CODE_SIGN_IDENTITY="" \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGNING_ALLOWED=NO
 
-      - name: Package .ipa
+      - name: Ad-Hoc Sign with ldid & Package .ipa
         run: |
+          brew install ldid
           mkdir -p Payload
           cp -R build/Build/Products/Release-iphoneos/App.app Payload/
+          ldid -S Payload/App.app/App
           zip -r BirdLog.ipa Payload
 
       - name: Upload BirdLog.ipa
@@ -45,4 +48,5 @@ jobs:
         with:
           name: BirdLog-iOS
           path: BirdLog.ipa
+
 

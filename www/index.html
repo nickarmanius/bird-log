@@ -1,1 +1,334 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>BirdLog</title>
+  <style>
+    :root {
+      --bg: #121512;
+      --card: #1c221c;
+      --text: #eef2ee;
+      --muted: #9aa89a;
+      --accent: #5cb874;
+      --danger: #d95c5c;
+      --border: #2c362c;
+    }
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body {
+      margin: 0;
+      padding: 16px;
+      padding-top: max(16px, env(safe-area-inset-top));
+      padding-bottom: max(24px, env(safe-area-inset-bottom));
+      background: var(--bg);
+      color: var(--text);
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 16px;
+    }
+    h1 { margin: 0; font-size: 1.4rem; }
+    .btn {
+      background: var(--accent);
+      color: #0b140d;
+      border: none;
+      padding: 10px 14px;
+      border-radius: 10px;
+      font-weight: 600;
+      font-size: 0.9rem;
+      cursor: pointer;
+    }
+    .btn-secondary { background: var(--card); color: var(--text); border: 1px solid var(--border); }
+    .btn-danger { background: var(--danger); color: #fff; }
+    .panel {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      margin-bottom: 16px;
+    }
+    label { display: block; font-size: 0.8rem; color: var(--muted); margin: 10px 0 4px; }
+    input[type="text"], input[type="date"], textarea {
+      width: 100%;
+      padding: 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #141814;
+      color: var(--text);
+      font-size: 0.95rem;
+    }
+    textarea { min-height: 85px; resize: vertical; }
+    .row { display: flex; gap: 8px; align-items: center; }
+    .row input { flex: 1; }
+    .preview-img {
+      width: 100%;
+      max-height: 220px;
+      object-fit: cover;
+      border-radius: 10px;
+      margin-top: 8px;
+      display: none;
+    }
+    .status { font-size: 0.8rem; color: var(--muted); margin-top: 6px; min-height: 1em; }
+    .bird-grid { display: grid; gap: 12px; }
+    .bird-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      overflow: hidden;
+    }
+    .bird-card img { width: 100%; height: 200px; object-fit: cover; display: block; background: #0d100d; }
+    .bird-body { padding: 12px; }
+    .bird-title { font-size: 1.1rem; font-weight: 700; margin: 0; }
+    .bird-meta { font-size: 0.8rem; color: var(--muted); margin: 4px 0 8px; }
+    .bird-summary { font-size: 0.88rem; line-height: 1.45; color: #d8e2d8; margin: 0 0 10px; }
+    .bird-actions { display: flex; justify-content: space-between; align-items: center; font-size: 0.8rem; }
+    a { color: var(--accent); text-decoration: none; }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>BirdLog (<span id="count">0</span>)</h1>
+    <div class="row">
+      <button class="btn btn-secondary" onclick="exportBackup()">Export</button>
+      <button class="btn" onclick="toggleForm()">+ Add</button>
+    </div>
+  </header>
+
+  <section id="addForm" class="panel hidden">
+    <div class="row">
+      <input type="text" id="speciesInput" placeholder="e.g. Red-billed chough" />
+      <button class="btn btn-secondary" type="button" onclick="fetchBirdInfo()">Fetch Info</button>
+    </div>
+    <div id="fetchStatus" class="status"></div>
+
+    <label>Photo (stored offline)</label>
+    <input type="file" id="photoInput" accept="image/*" />
+    <img id="photoPreview" class="preview-img" alt="Preview" />
+
+    <div class="row">
+      <div style="flex:1">
+        <label>Date Seen</label>
+        <input type="date" id="dateInput" />
+      </div>
+      <div style="flex:1">
+        <label>Location</label>
+        <input type="text" id="locationInput" placeholder="Coastal cliff..." />
+      </div>
+    </div>
+
+    <label>Summary (auto-filled or custom)</label>
+    <textarea id="summaryInput" placeholder="Bird description from Wikipedia or your own notes..."></textarea>
+
+    <label>Personal Notes</label>
+    <input type="text" id="notesInput" placeholder="Lens used, behavior, etc." />
+
+    <input type="hidden" id="wikiUrlInput" />
+    <input type="hidden" id="sciNameInput" />
+
+    <div class="row" style="margin-top:12px;">
+      <button class="btn" style="flex:1" onclick="saveBird()">Save Bird</button>
+      <button class="btn btn-secondary" onclick="toggleForm()">Cancel</button>
+    </div>
+  </section>
+
+  <main id="birdList" class="bird-grid"></main>
+
+  <script>
+    const DB_NAME = 'BirdLogDB';
+    const STORE = 'birds';
+    let db = null;
+    let currentPhotoDataUrl = '';
+
+    // Set today's date by default
+    document.getElementById('dateInput').value = new Date().toISOString().split('T')[0];
+
+    // Init IndexedDB
+    function openDB() {
+      return new Promise((resolve, reject) => {
+        const req = indexedDB.open(DB_NAME, 1);
+        req.onupgradeneeded = (e) => {
+          const d = e.target.result;
+          if (!d.objectStoreNames.contains(STORE)) {
+            d.createObjectStore(STORE, { keyPath: 'id' });
+          }
+        };
+        req.onsuccess = (e) => { db = e.target.result; resolve(db); };
+        req.onerror = (e) => reject(e.target.error);
+      });
+    }
+
+    function getAllBirds() {
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE, 'readonly');
+        const req = tx.objectStore(STORE).getAll();
+        req.onsuccess = () => resolve(req.result.sort((a, b) => b.id - a.id));
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    function putBird(bird) {
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE, 'readwrite');
+        tx.objectStore(STORE).put(bird);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    }
+
+    function deleteBird(id) {
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE, 'readwrite');
+        tx.objectStore(STORE).delete(id);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    }
+
+    function toggleForm() {
+      document.getElementById('addForm').classList.toggle('hidden');
+    }
+
+    // Compress uploaded photo to keep local DB snappy
+    document.getElementById('photoInput').addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const img = new Image();
+        img.onload = () => {
+          const maxW = 1280;
+          const scale = Math.min(1, maxW / img.width);
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.round(img.width * scale);
+          canvas.height = Math.round(img.height * scale);
+          canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+          currentPhotoDataUrl = canvas.toDataURL('image/jpeg', 0.82);
+          const prev = document.getElementById('photoPreview');
+          prev.src = currentPhotoDataUrl;
+          prev.style.display = 'block';
+        };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+    });
+
+    // Fetch summary from Wikipedia REST API (with iNaturalist fallback)
+    async function fetchBirdInfo() {
+      const query = document.getElementById('speciesInput').value.trim();
+      const status = document.getElementById('fetchStatus');
+      if (!query) { status.textContent = 'Enter a bird name first.'; return; }
+
+      status.textContent = 'Searching Wikipedia...';
+      try {
+        const slug = encodeURIComponent(query.replace(/\s+/g, '_'));
+        const res = await fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${slug}`);
+        if (res.ok) {
+          const data = await res.json();
+          if (data.extract) {
+            document.getElementById('summaryInput').value = data.extract;
+            document.getElementById('speciesInput').value = data.title || query;
+            document.getElementById('wikiUrlInput').value = data.content_urls?.desktop?.page || '';
+            document.getElementById('sciNameInput').value = data.description || '';
+            status.textContent = `Loaded from Wikipedia: ${data.title}`;
+            return;
+          }
+        }
+        // Fallback to iNaturalist taxa search
+        status.textContent = 'Trying iNaturalist...';
+        const inatRes = await fetch(`https://api.inaturalist.org/v1/taxa?q=${encodeURIComponent(query)}&per_page=1`);
+        if (inatRes.ok) {
+          const inatData = await inatRes.json();
+          const taxon = inatData.results?.[0];
+          if (taxon) {
+            document.getElementById('speciesInput').value = taxon.preferred_common_name || taxon.name;
+            document.getElementById('sciNameInput').value = taxon.name || '';
+            document.getElementById('summaryInput').value = taxon.wikipedia_summary
+              ? taxon.wikipedia_summary.replace(/<[^>]+>/g, '')
+              : `Scientific name: ${taxon.name}`;
+            document.getElementById('wikiUrlInput').value = taxon.wikipedia_url || '';
+            status.textContent = `Loaded from iNaturalist: ${taxon.name}`;
+            return;
+          }
+        }
+        status.textContent = 'No match found. Try a different spelling or scientific name.';
+      } catch (err) {
+        status.textContent = 'Network error (are you offline?).';
+      }
+    }
+
+    async function saveBird() {
+      const species = document.getElementById('speciesInput').value.trim();
+      if (!species) return;
+      const bird = {
+        id: Date.now(),
+        species,
+        sciName: document.getElementById('sciNameInput').value.trim(),
+        date: document.getElementById('dateInput').value,
+        location: document.getElementById('locationInput').value.trim(),
+        summary: document.getElementById('summaryInput').value.trim(),
+        notes: document.getElementById('notesInput').value.trim(),
+        wikiUrl: document.getElementById('wikiUrlInput').value.trim(),
+        photo: currentPhotoDataUrl
+      };
+      await putBird(bird);
+      // Reset form
+      document.getElementById('speciesInput').value = '';
+      document.getElementById('sciNameInput').value = '';
+      document.getElementById('locationInput').value = '';
+      document.getElementById('summaryInput').value = '';
+      document.getElementById('notesInput').value = '';
+      document.getElementById('wikiUrlInput').value = '';
+      document.getElementById('photoInput').value = '';
+      document.getElementById('photoPreview').style.display = 'none';
+      document.getElementById('fetchStatus').textContent = '';
+      currentPhotoDataUrl = '';
+      toggleForm();
+      render();
+    }
+
+    async function removeBird(id) {
+      if (!confirm('Delete this bird entry?')) return;
+      await deleteBird(id);
+      render();
+    }
+
+    async function exportBackup() {
+      const birds = await getAllBirds();
+      const blob = new Blob([JSON.stringify(birds, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `birdlog-backup-${new Date().toISOString().split('T')[0]}.json`;
+      a.click();
+    }
+
+    async function render() {
+      const birds = await getAllBirds();
+      document.getElementById('count').textContent = birds.length;
+      const list = document.getElementById('birdList');
+      list.innerHTML = birds.map(b => `
+        <article class="bird-card">
+          ${b.photo ? `<img src="${b.photo}" alt="${b.species}" />` : ''}
+          <div class="bird-body">
+            <h2 class="bird-title">${b.species}</h2>
+            <div class="bird-meta">
+              ${b.sciName ? `${b.sciName} • ` : ''}${b.date || ''}${b.location ? ` • ${b.location}` : ''}
+            </div>
+            ${b.summary ? `<p class="bird-summary">${b.summary}</p>` : ''}
+            ${b.notes ? `<p class="bird-meta"><strong>Notes:</strong> ${b.notes}</p>` : ''}
+            <div class="bird-actions">
+              ${b.wikiUrl ? `<a href="${b.wikiUrl}" target="_blank">Wikipedia ↗</a>` : '<span></span>'}
+              <button class="btn btn-danger" style="padding:5px 10px;font-size:0.75rem;" onclick="removeBird(${b.id})">Delete</button>
+            </div>
+          </div>
+        </article>
+      `).join('');
+    }
+
+    openDB().then(render);
+  </script>
+</body>
+</html>
 

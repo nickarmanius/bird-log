@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>BirdLog</title>
   <style>
     :root {
@@ -14,41 +14,52 @@
       --danger: #d95c5c;
       --border: #2c362c;
     }
-    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-    body {
+    html, body {
       margin: 0;
-      padding: 16px;
-      padding-top: max(16px, env(safe-area-inset-top));
-      padding-bottom: max(28px, env(safe-area-inset-bottom));
+      padding: 0;
+      width: 100%;
+      max-width: 100%;
+      overflow-x: hidden;
+      overscroll-behavior-y: none;
       background: var(--bg);
       color: var(--text);
+      -webkit-text-size-adjust: 100%;
+    }
+    * {
+      box-sizing: border-box;
+      min-width: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    body {
+      padding: 14px;
+      padding-top: calc(14px + env(safe-area-inset-top, 0px));
+      padding-bottom: calc(32px + env(safe-area-inset-bottom, 0px));
+      padding-left: calc(14px + env(safe-area-inset-left, 0px));
+      padding-right: calc(14px + env(safe-area-inset-right, 0px));
     }
     header {
       display: flex;
       justify-content: space-between;
       align-items: center;
+      gap: 8px;
       margin-bottom: 12px;
     }
-    h1 { margin: 0; font-size: 1.35rem; }
+    h1 { margin: 0; font-size: 1.3rem; white-space: nowrap; }
     .btn {
       background: var(--accent);
       color: #0b140d;
       border: none;
-      padding: 9px 13px;
+      padding: 9px 12px;
       border-radius: 10px;
       font-weight: 600;
-      font-size: 0.88rem;
+      font-size: 0.86rem;
       cursor: pointer;
+      white-space: nowrap;
     }
     .btn-secondary { background: var(--card); color: var(--text); border: 1px solid var(--border); }
     .btn-danger { background: var(--danger); color: #fff; }
 
-    /* Tabs */
-    .tabs {
-      display: flex;
-      gap: 8px;
-      margin-bottom: 12px;
-    }
+    .tabs { display: flex; gap: 8px; margin-bottom: 12px; }
     .tab-btn {
       flex: 1;
       padding: 9px 12px;
@@ -60,22 +71,19 @@
       font-size: 0.9rem;
       cursor: pointer;
     }
-    .tab-btn.active {
-      background: var(--accent);
-      color: #0b140d;
-      border-color: var(--accent);
-    }
+    .tab-btn.active { background: var(--accent); color: #0b140d; border-color: var(--accent); }
 
-    .search-bar {
+    .search-bar, input[type="text"], input[type="date"], textarea {
       width: 100%;
-      padding: 9px 12px;
-      margin-bottom: 14px;
-      border-radius: 10px;
+      max-width: 100%;
+      padding: 10px;
+      border-radius: 8px;
       border: 1px solid var(--border);
       background: #141814;
       color: var(--text);
-      font-size: 0.92rem;
+      font-size: 0.94rem;
     }
+    .search-bar { margin-bottom: 14px; }
 
     .panel {
       background: var(--card);
@@ -84,19 +92,11 @@
       padding: 14px;
       margin-bottom: 16px;
     }
-    label { display: block; font-size: 0.8rem; color: var(--muted); margin: 10px 0 4px; }
-    input[type="text"], input[type="date"], textarea {
-      width: 100%;
-      padding: 10px;
-      border-radius: 8px;
-      border: 1px solid var(--border);
-      background: #141814;
-      color: var(--text);
-      font-size: 0.95rem;
-    }
-    textarea { min-height: 85px; resize: vertical; }
-    .row { display: flex; gap: 8px; align-items: center; }
-    .row input { flex: 1; }
+    label { display: block; font-size: 0.78rem; color: var(--muted); margin: 10px 0 4px; }
+    textarea { min-height: 82px; resize: vertical; }
+    .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .row > * { flex: 1 1 140px; }
+    .row > button { flex: 0 0 auto; }
     .preview-img {
       width: 100%;
       max-height: 220px;
@@ -105,10 +105,9 @@
       margin-top: 8px;
       display: none;
     }
-    .status { font-size: 0.8rem; color: var(--muted); margin-top: 6px; min-height: 1em; }
+    .status { font-size: 0.8rem; color: var(--muted); margin-top: 6px; min-height: 1em; overflow-wrap: anywhere; }
 
-    /* Log view */
-    .bird-grid { display: grid; gap: 12px; }
+    .bird-grid { display: grid; gap: 12px; width: 100%; }
     .bird-card {
       background: var(--card);
       border: 1px solid var(--border);
@@ -116,17 +115,31 @@
       overflow: hidden;
     }
     .bird-card img { width: 100%; height: 200px; object-fit: cover; display: block; background: #0d100d; }
-    .bird-body { padding: 12px; }
-    .bird-title { font-size: 1.1rem; font-weight: 700; margin: 0; }
+    .bird-body { padding: 12px; overflow-wrap: anywhere; }
+    .bird-title { font-size: 1.08rem; font-weight: 700; margin: 0; }
     .bird-meta { font-size: 0.8rem; color: var(--muted); margin: 4px 0 8px; }
+    .traits {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin: 6px 0 10px;
+    }
+    .chip {
+      font-size: 0.74rem;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: #141814;
+      border: 1px solid var(--border);
+      color: #d8e2d8;
+    }
     .bird-summary { font-size: 0.88rem; line-height: 1.45; color: #d8e2d8; margin: 0 0 10px; }
-    .bird-actions { display: flex; justify-content: space-between; align-items: center; font-size: 0.8rem; }
+    .bird-actions { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 0.8rem; }
 
-    /* Collection Thumbnail Grid */
     .thumb-grid {
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
+      grid-template-columns: repeat(3, minmax(0, 1fr));
       gap: 8px;
+      width: 100%;
     }
     .thumb-item {
       background: var(--card);
@@ -144,13 +157,7 @@
       display: block;
       background: #0d100d;
     }
-    .thumb-placeholder {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      color: var(--muted);
-      font-size: 0.72rem;
-    }
+    .thumb-placeholder { display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 0.72rem; }
     .thumb-label {
       padding: 6px;
       font-size: 0.74rem;
@@ -161,7 +168,6 @@
       text-overflow: ellipsis;
     }
 
-    /* Detail Modal */
     .modal-backdrop {
       position: fixed;
       inset: 0;
@@ -169,7 +175,7 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      padding: 16px;
+      padding: 14px;
       z-index: 100;
     }
     .modal-card {
@@ -180,21 +186,16 @@
       max-width: 440px;
       max-height: 88vh;
       overflow-y: auto;
+      overflow-x: hidden;
     }
-    .modal-card img {
-      width: 100%;
-      max-height: 280px;
-      object-fit: cover;
-      display: block;
-      background: #0d100d;
-    }
+    .modal-card img { width: 100%; max-height: 280px; object-fit: cover; display: block; background: #0d100d; }
     .modal-close {
       position: sticky;
       top: 0;
       display: flex;
       justify-content: flex-end;
       padding: 8px 10px;
-      background: rgba(28, 34, 28, 0.92);
+      background: rgba(28, 34, 28, 0.94);
       border-bottom: 1px solid var(--border);
     }
 
@@ -205,7 +206,7 @@
 <body>
   <header>
     <h1>BirdLog (<span id="count">0</span>)</h1>
-    <div class="row">
+    <div class="row" style="flex:0 0 auto; flex-wrap:nowrap;">
       <button class="btn btn-secondary" onclick="exportBackup()">Export</button>
       <button class="btn" onclick="toggleForm()">+ Add</button>
     </div>
@@ -216,7 +217,7 @@
     <button id="tabCollection" class="tab-btn" onclick="switchTab('collection')">Collection</button>
   </nav>
 
-  <input type="text" id="searchInput" class="search-bar" placeholder="Search species or notes..." oninput="render()" />
+  <input type="text" id="searchInput" class="search-bar" placeholder="Search species, taxonomy, habitat, notes..." oninput="render()" />
 
   <section id="addForm" class="panel hidden">
     <div class="row">
@@ -230,13 +231,35 @@
     <img id="photoPreview" class="preview-img" alt="Preview" />
 
     <div class="row">
-      <div style="flex:1">
+      <div>
         <label>Date Seen</label>
         <input type="date" id="dateInput" />
       </div>
-      <div style="flex:1">
+      <div>
         <label>Location</label>
         <input type="text" id="locationInput" placeholder="Coastal cliff..." />
+      </div>
+    </div>
+
+    <div class="row">
+      <div>
+        <label>Order / Family</label>
+        <input type="text" id="taxonomyInput" placeholder="Passeriformes / Corvidae" />
+      </div>
+      <div>
+        <label>Status (IUCN / iNat)</label>
+        <input type="text" id="statusInput" placeholder="LC, NT, VU..." />
+      </div>
+    </div>
+
+    <div class="row">
+      <div>
+        <label>Habitat</label>
+        <input type="text" id="habitatInput" placeholder="Cliffs, woodland..." />
+      </div>
+      <div>
+        <label>Diet / Mass</label>
+        <input type="text" id="traitsInput" placeholder="Invertivore · ~300g" />
       </div>
     </div>
 
@@ -244,25 +267,21 @@
     <textarea id="summaryInput" placeholder="Bird description from Wikipedia or your own notes..."></textarea>
 
     <label>Personal Notes</label>
-    <input type="text" id="notesInput" placeholder="Lens used, behavior, etc." />
+    <input type="text" id="notesInput" placeholder="Lens used, behavior, seasonality..." />
 
     <input type="hidden" id="wikiUrlInput" />
     <input type="hidden" id="sciNameInput" />
 
     <div class="row" style="margin-top:12px;">
-      <button class="btn" style="flex:1" onclick="saveBird()">Save Bird</button>
+      <button class="btn" onclick="saveBird()">Save Bird</button>
       <button class="btn btn-secondary" onclick="toggleForm()">Cancel</button>
     </div>
   </section>
 
-  <!-- Log Tab -->
   <main id="birdList" class="bird-grid"></main>
-
-  <!-- Collection Tab -->
   <main id="collectionGrid" class="thumb-grid hidden"></main>
 
-  <!-- Detail Modal for Collection Thumbnails -->
-  <div id="detailModal" class="modal-backdrop hidden" onclick="closeModal(event)">
+  <div id="detailModal" class="modal-backdrop hidden" onclick="closeModal()">
     <div class="modal-card" onclick="event.stopPropagation()">
       <div class="modal-close">
         <button class="btn btn-secondary" style="padding:5px 10px;font-size:0.8rem;" onclick="closeModal()">Close</button>
@@ -286,9 +305,7 @@
         const req = indexedDB.open(DB_NAME, 1);
         req.onupgradeneeded = (e) => {
           const d = e.target.result;
-          if (!d.objectStoreNames.contains(STORE)) {
-            d.createObjectStore(STORE, { keyPath: 'id' });
-          }
+          if (!d.objectStoreNames.contains(STORE)) d.createObjectStore(STORE, { keyPath: 'id' });
         };
         req.onsuccess = (e) => { db = e.target.result; resolve(db); };
         req.onerror = (e) => reject(e.target.error);
@@ -363,41 +380,57 @@
       const status = document.getElementById('fetchStatus');
       if (!query) { status.textContent = 'Enter a bird name first.'; return; }
 
-      status.textContent = 'Searching Wikipedia...';
+      status.textContent = 'Fetching Wikipedia & iNaturalist...';
+      let foundAny = false;
+
       try {
         const slug = encodeURIComponent(query.replace(/\s+/g, '_'));
-        const res = await fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${slug}`);
-        if (res.ok) {
-          const data = await res.json();
+        const wikiRes = await fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${slug}`);
+        if (wikiRes.ok) {
+          const data = await wikiRes.json();
           if (data.extract) {
             document.getElementById('summaryInput').value = data.extract;
             document.getElementById('speciesInput').value = data.title || query;
             document.getElementById('wikiUrlInput').value = data.content_urls?.desktop?.page || '';
-            document.getElementById('sciNameInput').value = data.description || '';
-            status.textContent = `Loaded from Wikipedia: ${data.title}`;
-            return;
+            if (!document.getElementById('sciNameInput').value) {
+              document.getElementById('sciNameInput').value = data.description || '';
+            }
+            foundAny = true;
           }
         }
-        status.textContent = 'Trying iNaturalist...';
+      } catch (_) {}
+
+      try {
         const inatRes = await fetch(`https://api.inaturalist.org/v1/taxa?q=${encodeURIComponent(query)}&per_page=1`);
         if (inatRes.ok) {
           const inatData = await inatRes.json();
           const taxon = inatData.results?.[0];
           if (taxon) {
-            document.getElementById('speciesInput').value = taxon.preferred_common_name || taxon.name;
-            document.getElementById('sciNameInput').value = taxon.name || '';
-            document.getElementById('summaryInput').value = taxon.wikipedia_summary
-              ? taxon.wikipedia_summary.replace(/<[^>]+>/g, '')
-              : `Scientific name: ${taxon.name}`;
-            document.getElementById('wikiUrlInput').value = taxon.wikipedia_url || '';
-            status.textContent = `Loaded from iNaturalist: ${taxon.name}`;
-            return;
+            document.getElementById('sciNameInput').value = taxon.name || document.getElementById('sciNameInput').value;
+            if (!document.getElementById('wikiUrlInput').value && taxon.wikipedia_url) {
+              document.getElementById('wikiUrlInput').value = taxon.wikipedia_url;
+            }
+            if (!document.getElementById('summaryInput').value && taxon.wikipedia_summary) {
+              document.getElementById('summaryInput').value = taxon.wikipedia_summary.replace(/<[^>]+>/g, '');
+            }
+            const ancestors = Array.isArray(taxon.ancestors) ? taxon.ancestors : [];
+            const order = ancestors.find(a => a.rank === 'order')?.name || '';
+            const family = ancestors.find(a => a.rank === 'family')?.name || '';
+            if (order || family) {
+              document.getElementById('taxonomyInput').value = [order, family].filter(Boolean).join(' / ');
+            }
+            const globalStatus = taxon.conservation_status?.status_name || taxon.conservation_statuses?.[0]?.status_name || '';
+            if (globalStatus) {
+              document.getElementById('statusInput').value = globalStatus;
+            }
+            foundAny = true;
           }
         }
-        status.textContent = 'No match found. Try a different spelling or scientific name.';
-      } catch (err) {
-        status.textContent = 'Network error (are you offline?).';
-      }
+      } catch (_) {}
+
+      status.textContent = foundAny
+        ? 'Loaded available metadata (you can also fill AVONET/IOC fields manually).'
+        : 'No match found or offline. Enter details manually.';
     }
 
     async function saveBird() {
@@ -407,6 +440,10 @@
         id: Date.now(),
         species,
         sciName: document.getElementById('sciNameInput').value.trim(),
+        taxonomy: document.getElementById('taxonomyInput').value.trim(),
+        status: document.getElementById('statusInput').value.trim(),
+        habitat: document.getElementById('habitatInput').value.trim(),
+        traits: document.getElementById('traitsInput').value.trim(),
         date: document.getElementById('dateInput').value,
         location: document.getElementById('locationInput').value.trim(),
         summary: document.getElementById('summaryInput').value.trim(),
@@ -415,13 +452,8 @@
         photo: currentPhotoDataUrl
       };
       await putBird(bird);
-      document.getElementById('speciesInput').value = '';
-      document.getElementById('sciNameInput').value = '';
-      document.getElementById('locationInput').value = '';
-      document.getElementById('summaryInput').value = '';
-      document.getElementById('notesInput').value = '';
-      document.getElementById('wikiUrlInput').value = '';
-      document.getElementById('photoInput').value = '';
+      ['speciesInput','sciNameInput','taxonomyInput','statusInput','habitatInput','traitsInput','locationInput','summaryInput','notesInput','wikiUrlInput','photoInput']
+        .forEach(id => { document.getElementById(id).value = ''; });
       document.getElementById('photoPreview').style.display = 'none';
       document.getElementById('fetchStatus').textContent = '';
       currentPhotoDataUrl = '';
@@ -436,6 +468,12 @@
       render();
     }
 
+    function renderChips(b) {
+      const chips = [b.taxonomy, b.status, b.habitat, b.traits].filter(Boolean);
+      if (!chips.length) return '';
+      return `<div class="traits">${chips.map(c => `<span class="chip">${c}</span>`).join('')}</div>`;
+    }
+
     function openDetail(id) {
       const b = cachedBirds.find(item => item.id === id);
       if (!b) return;
@@ -446,6 +484,7 @@
           <div class="bird-meta">
             ${b.sciName ? `${b.sciName} • ` : ''}${b.date || ''}${b.location ? ` • ${b.location}` : ''}
           </div>
+          ${renderChips(b)}
           ${b.summary ? `<p class="bird-summary">${b.summary}</p>` : ''}
           ${b.notes ? `<p class="bird-meta"><strong>Notes:</strong> ${b.notes}</p>` : ''}
           <div class="bird-actions">
@@ -465,7 +504,6 @@
       const jsonStr = JSON.stringify(cachedBirds, null, 2);
       const filename = `birdlog-backup-${new Date().toISOString().split('T')[0]}.json`;
       const file = new File([jsonStr], filename, { type: 'application/json' });
-
       if (navigator.canShare && navigator.canShare({ files: [file] })) {
         navigator.share({ files: [file], title: 'BirdLog Backup' }).catch(() => {});
         return;
@@ -482,18 +520,14 @@
     async function render() {
       cachedBirds = await getAllBirds();
       document.getElementById('count').textContent = cachedBirds.length;
-
       const q = document.getElementById('searchInput').value.trim().toLowerCase();
       const filtered = q
         ? cachedBirds.filter(b =>
-            (b.species || '').toLowerCase().includes(q) ||
-            (b.sciName || '').toLowerCase().includes(q) ||
-            (b.notes || '').toLowerCase().includes(q) ||
-            (b.location || '').toLowerCase().includes(q)
+            [b.species, b.sciName, b.taxonomy, b.habitat, b.traits, b.notes, b.location]
+              .some(v => (v || '').toLowerCase().includes(q))
           )
         : cachedBirds;
 
-      // Render Log list
       document.getElementById('birdList').innerHTML = filtered.map(b => `
         <article class="bird-card">
           ${b.photo ? `<img src="${b.photo}" alt="${b.species}" />` : ''}
@@ -502,6 +536,7 @@
             <div class="bird-meta">
               ${b.sciName ? `${b.sciName} • ` : ''}${b.date || ''}${b.location ? ` • ${b.location}` : ''}
             </div>
+            ${renderChips(b)}
             ${b.summary ? `<p class="bird-summary">${b.summary}</p>` : ''}
             ${b.notes ? `<p class="bird-meta"><strong>Notes:</strong> ${b.notes}</p>` : ''}
             <div class="bird-actions">
@@ -512,13 +547,10 @@
         </article>
       `).join('');
 
-      // Render Collection 3-column thumbnail grid (sorted A-Z by species)
       const sortedForGrid = [...filtered].sort((a, b) => (a.species || '').localeCompare(b.species || ''));
       document.getElementById('collectionGrid').innerHTML = sortedForGrid.map(b => `
         <div class="thumb-item" onclick="openDetail(${b.id})">
-          ${b.photo
-            ? `<img src="${b.photo}" alt="${b.species}" />`
-            : `<div class="thumb-placeholder">No photo</div>`}
+          ${b.photo ? `<img src="${b.photo}" alt="${b.species}" />` : `<div class="thumb-placeholder">No photo</div>`}
           <div class="thumb-label">${b.species}</div>
         </div>
       `).join('');

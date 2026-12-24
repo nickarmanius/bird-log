@@ -298,7 +298,25 @@
     let activeTab = 'log';
     let cachedBirds = [];
 
-    document.getElementById('dateInput').value = new Date().toISOString().split('T')[0];
+    const todayIso = () => new Date().toISOString().split('T')[0];
+    document.getElementById('dateInput').value = todayIso();
+
+    function escapeHtml(str = '') {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function safeUrl(url = '') {
+      try {
+        const parsed = new URL(url);
+        return (parsed.protocol === 'https:' || parsed.protocol === 'http:') ? parsed.href : '';
+      } catch (_) {
+        return '';
+      }
+    }
 
     function openDB() {
       return new Promise((resolve, reject) => {
@@ -435,7 +453,12 @@
 
     async function saveBird() {
       const species = document.getElementById('speciesInput').value.trim();
-      if (!species) return;
+      const statusEl = document.getElementById('fetchStatus');
+      if (!species) {
+        statusEl.textContent = 'Species name is required.';
+        return;
+      }
+
       const bird = {
         id: Date.now(),
         species,
@@ -451,47 +474,70 @@
         wikiUrl: document.getElementById('wikiUrlInput').value.trim(),
         photo: currentPhotoDataUrl
       };
-      await putBird(bird);
-      ['speciesInput','sciNameInput','taxonomyInput','statusInput','habitatInput','traitsInput','locationInput','summaryInput','notesInput','wikiUrlInput','photoInput']
-        .forEach(id => { document.getElementById(id).value = ''; });
+
+      try {
+        await putBird(bird);
+      } catch (err) {
+        statusEl.textContent = `Save failed: ${err?.message || err}`;
+        return;
+      }
+
+      [
+        'speciesInput', 'sciNameInput', 'taxonomyInput', 'statusInput',
+        'habitatInput', 'traitsInput', 'locationInput', 'summaryInput',
+        'notesInput', 'wikiUrlInput', 'photoInput'
+      ].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.value = '';
+      });
+
+      document.getElementById('dateInput').value = todayIso();
       document.getElementById('photoPreview').style.display = 'none';
-      document.getElementById('fetchStatus').textContent = '';
+      statusEl.textContent = '';
       currentPhotoDataUrl = '';
       toggleForm();
-      render();
+      await render();
     }
 
     async function removeBird(id) {
       if (!confirm('Delete this bird entry?')) return;
       await deleteBird(id);
       closeModal();
-      render();
+      await render();
     }
 
     function renderChips(b) {
-      const chips = [b.taxonomy, b.status, b.habitat, b.traits].filter(Boolean);
+      const chips = [b.taxonomy, b.status, b.habitat, b.traits]
+        .map(v => (v || '').trim())
+        .filter(Boolean);
       if (!chips.length) return '';
-      return `<div class="traits">${chips.map(c => `<span class="chip">${c}</span>`).join('')}</div>`;
+      return `<div class="traits">${chips.map(c => `<span class="chip">${escapeHtml(c)}</span>`).join('')}</div>`;
+    }
+
+    function renderCardBody(b) {
+      const meta = [b.sciName, b.date, b.location].map(v => (v || '').trim()).filter(Boolean).join(' • ');
+      const url = safeUrl(b.wikiUrl);
+      return `
+        <div class="bird-body">
+          <h2 class="bird-title">${escapeHtml(b.species)}</h2>
+          ${meta ? `<div class="bird-meta">${escapeHtml(meta)}</div>` : ''}
+          ${renderChips(b)}
+          ${b.summary ? `<p class="bird-summary">${escapeHtml(b.summary)}</p>` : ''}
+          ${b.notes ? `<p class="bird-meta"><strong>Notes:</strong> ${escapeHtml(b.notes)}</p>` : ''}
+          <div class="bird-actions">
+            ${url ? `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">Wikipedia ↗</a>` : '<span></span>'}
+            <button class="btn btn-danger" style="padding:5px 10px;font-size:0.75rem;" onclick="removeBird(${b.id})">Delete</button>
+          </div>
+        </div>
+      `;
     }
 
     function openDetail(id) {
       const b = cachedBirds.find(item => item.id === id);
       if (!b) return;
       document.getElementById('modalContent').innerHTML = `
-        ${b.photo ? `<img src="${b.photo}" alt="${b.species}" />` : ''}
-        <div class="bird-body">
-          <h2 class="bird-title">${b.species}</h2>
-          <div class="bird-meta">
-            ${b.sciName ? `${b.sciName} • ` : ''}${b.date || ''}${b.location ? ` • ${b.location}` : ''}
-          </div>
-          ${renderChips(b)}
-          ${b.summary ? `<p class="bird-summary">${b.summary}</p>` : ''}
-          ${b.notes ? `<p class="bird-meta"><strong>Notes:</strong> ${b.notes}</p>` : ''}
-          <div class="bird-actions">
-            ${b.wikiUrl ? `<a href="${b.wikiUrl}" target="_blank">Wikipedia ↗</a>` : '<span></span>'}
-            <button class="btn btn-danger" style="padding:5px 10px;font-size:0.75rem;" onclick="removeBird(${b.id})">Delete</button>
-          </div>
-        </div>
+        ${b.photo ? `<img src="${b.photo}" alt="${escapeHtml(b.species)}" />` : ''}
+        ${renderCardBody(b)}
       `;
       document.getElementById('detailModal').classList.remove('hidden');
     }
@@ -502,7 +548,7 @@
 
     function exportBackup() {
       const jsonStr = JSON.stringify(cachedBirds, null, 2);
-      const filename = `birdlog-backup-${new Date().toISOString().split('T')[0]}.json`;
+      const filename = `birdlog-backup-${todayIso()}.json`;
       const file = new File([jsonStr], filename, { type: 'application/json' });
       if (navigator.canShare && navigator.canShare({ files: [file] })) {
         navigator.share({ files: [file], title: 'BirdLog Backup' }).catch(() => {});
@@ -523,35 +569,23 @@
       const q = document.getElementById('searchInput').value.trim().toLowerCase();
       const filtered = q
         ? cachedBirds.filter(b =>
-            [b.species, b.sciName, b.taxonomy, b.habitat, b.traits, b.notes, b.location]
+            [b.species, b.sciName, b.taxonomy, b.status, b.habitat, b.traits, b.notes, b.location]
               .some(v => (v || '').toLowerCase().includes(q))
           )
         : cachedBirds;
 
       document.getElementById('birdList').innerHTML = filtered.map(b => `
         <article class="bird-card">
-          ${b.photo ? `<img src="${b.photo}" alt="${b.species}" />` : ''}
-          <div class="bird-body">
-            <h2 class="bird-title">${b.species}</h2>
-            <div class="bird-meta">
-              ${b.sciName ? `${b.sciName} • ` : ''}${b.date || ''}${b.location ? ` • ${b.location}` : ''}
-            </div>
-            ${renderChips(b)}
-            ${b.summary ? `<p class="bird-summary">${b.summary}</p>` : ''}
-            ${b.notes ? `<p class="bird-meta"><strong>Notes:</strong> ${b.notes}</p>` : ''}
-            <div class="bird-actions">
-              ${b.wikiUrl ? `<a href="${b.wikiUrl}" target="_blank">Wikipedia ↗</a>` : '<span></span>'}
-              <button class="btn btn-danger" style="padding:5px 10px;font-size:0.75rem;" onclick="removeBird(${b.id})">Delete</button>
-            </div>
-          </div>
+          ${b.photo ? `<img src="${b.photo}" alt="${escapeHtml(b.species)}" />` : ''}
+          ${renderCardBody(b)}
         </article>
       `).join('');
 
       const sortedForGrid = [...filtered].sort((a, b) => (a.species || '').localeCompare(b.species || ''));
       document.getElementById('collectionGrid').innerHTML = sortedForGrid.map(b => `
         <div class="thumb-item" onclick="openDetail(${b.id})">
-          ${b.photo ? `<img src="${b.photo}" alt="${b.species}" />` : `<div class="thumb-placeholder">No photo</div>`}
-          <div class="thumb-label">${b.species}</div>
+          ${b.photo ? `<img src="${b.photo}" alt="${escapeHtml(b.species)}" />` : `<div class="thumb-placeholder">No photo</div>`}
+          <div class="thumb-label">${escapeHtml(b.species)}</div>
         </div>
       `).join('');
     }
